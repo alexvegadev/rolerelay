@@ -1,10 +1,14 @@
 import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { Check, CloudUpload, FileText, Files, History, LockKeyhole, Upload, X } from "lucide-react";
 import { cvFileUrl } from "../api";
 import type { CVDocument, CVLanguage, LanguageMode } from "../types";
 
 interface CvManagerProps {
   languageMode: LanguageMode;
+  selectedLanguage: CVLanguage;
+  onSelectLanguage: (language: CVLanguage) => void;
+  onChangeFile: () => void;
   cvs: CVDocument[];
   uploading: boolean;
   errorMessage: string | null;
@@ -32,6 +36,9 @@ function formatDate(iso: string): string {
 
 export function CvManager({
   languageMode,
+  selectedLanguage,
+  onSelectLanguage,
+  onChangeFile,
   cvs,
   uploading,
   errorMessage,
@@ -42,20 +49,30 @@ export function CvManager({
   onInspect,
 }: CvManagerProps) {
   const headingId = useId();
-  const fileInputId = useId();
+  const fileInputId = "cv-file";
   const fileHintId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const defaultLang: CVLanguage = languageMode === "es" ? "es" : "en";
-  const [selectedLanguage, setSelectedLanguage] = useState<CVLanguage>(defaultLang);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const languages = { en: "English", es: "Spanish" };
+  const activeCV = cvs.find(cv => cv.language === selectedLanguage && cv.isActive);
 
-  const activeEN = cvs.find((c) => c.language === "en" && c.isActive);
-  const activeES = cvs.find((c) => c.language === "es" && c.isActive);
-
-  const needsEN = languageMode === "en" || languageMode === "both";
-  const needsES = languageMode === "es" || languageMode === "both";
+  function chooseFile(file: File | null) {
+    onChangeFile();
+    setLocalError(null);
+    if (file && !/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
+      setLocalError("Choose a text-based PDF file.");
+      file = null;
+    }
+    if (file && file.size > 20 * 1024 * 1024) {
+      setLocalError("Choose a PDF smaller than 20 MB.");
+      file = null;
+    }
+    setSelectedFile(file);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -66,180 +83,131 @@ export function CvManager({
       return;
     }
     const ok = await onUpload(selectedLanguage, selectedFile);
-    if (ok) {
-      setSelectedFile(null);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
-    }
+    if (ok) setSelectedFile(null);
   };
 
   return (
-    <section className="card" aria-labelledby={headingId}>
+    <section className="card cv-manager" aria-labelledby={headingId}>
       <div className="card-header">
-        <div>
-          <h2 id={headingId} className="card-title">
-            CV Documents
-          </h2>
-          <p className="card-subtitle">
-            Upload text-based PDF CVs. Saved in local SQLite with extracted text and version history.
-          </p>
-        </div>
+        <h2 id={headingId} className="card-title">
+          <span className="title-icon"><Files /></span>
+          CV documents
+        </h2>
+        <span className="storage-note"><LockKeyhole /> Stored locally</span>
       </div>
-
-      <div className="cv-slots-grid">
-        <div className={`cv-slot ${needsEN ? "cv-slot-required" : "cv-slot-optional"}`}>
-          <div className="cv-slot-head">
-            <span className="slot-lang-title">English CV (EN)</span>
-            <span className={`badge ${activeEN ? "badge-ok" : needsEN ? "badge-warn" : "badge-muted"}`}>
-              {activeEN ? `Active v${activeEN.version}` : needsEN ? "Required" : "Optional"}
-            </span>
-          </div>
-          {activeEN ? (
-            <div className="cv-slot-body">
-              <div className="cv-filename">{activeEN.filename}</div>
-              <div className="muted-meta">
-                {activeEN.pageCount} {activeEN.pageCount === 1 ? "page" : "pages"} ·{" "}
-                {formatBytes(activeEN.sizeBytes)} · {activeEN.extractedChars.toLocaleString()} chars
-              </div>
-              <div className="cv-slot-actions">
-                <a
-                  href={cvFileUrl(activeEN.id)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-secondary btn-sm"
-                >
-                  Open PDF
-                </a>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => onInspect(activeEN)}
-                >
-                  Inspect text
-                </button>
-              </div>
-            </div>
-          ) : (
-            <p className="muted-meta">No English PDF uploaded yet.</p>
-          )}
-        </div>
-
-        <div className={`cv-slot ${needsES ? "cv-slot-required" : "cv-slot-optional"}`}>
-          <div className="cv-slot-head">
-            <span className="slot-lang-title">Spanish CV (ES)</span>
-            <span className={`badge ${activeES ? "badge-ok" : needsES ? "badge-warn" : "badge-muted"}`}>
-              {activeES ? `Active v${activeES.version}` : needsES ? "Required" : "Optional"}
-            </span>
-          </div>
-          {activeES ? (
-            <div className="cv-slot-body">
-              <div className="cv-filename">{activeES.filename}</div>
-              <div className="muted-meta">
-                {activeES.pageCount} {activeES.pageCount === 1 ? "page" : "pages"} ·{" "}
-                {formatBytes(activeES.sizeBytes)} · {activeES.extractedChars.toLocaleString()} chars
-              </div>
-              <div className="cv-slot-actions">
-                <a
-                  href={cvFileUrl(activeES.id)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-secondary btn-sm"
-                >
-                  Open PDF
-                </a>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => onInspect(activeES)}
-                >
-                  Inspect text
-                </button>
-              </div>
-            </div>
-          ) : (
-            <p className="muted-meta">No Spanish PDF uploaded yet.</p>
-          )}
-        </div>
-      </div>
-
-      <form
-        className="upload-form"
-        method="POST"
-        action="/api/cvs"
-        encType="multipart/form-data"
-        onSubmit={handleSubmit}
-        noValidate
-      >
+      <form className="upload-form" onSubmit={handleSubmit} noValidate>
         <fieldset className="choice-fieldset">
-          <legend>Upload a new PDF CV version</legend>
-          <div className="radio-inline-group">
-            <label className="radio-pill">
-              <input
-                type="radio"
-                name="cvLanguage"
-                value="en"
-                checked={selectedLanguage === "en"}
-                onChange={() => setSelectedLanguage("en")}
-              />
-              <span>English (EN)</span>
-            </label>
-            <label className="radio-pill">
-              <input
-                type="radio"
-                name="cvLanguage"
-                value="es"
-                checked={selectedLanguage === "es"}
-                onChange={() => setSelectedLanguage("es")}
-              />
-              <span>Spanish (ES)</span>
-            </label>
+          <legend>CV language</legend>
+          <div className="cv-options">
+            {(["en", "es"] as const).map(lang => {
+              const active = cvs.find(cv => cv.isActive && cv.language === lang);
+              const required = languageMode === lang || languageMode === "both";
+              return (
+                <label key={lang} className="cv-option">
+                  <input
+                    className="visually-hidden"
+                    type="radio"
+                    name="cvLanguage"
+                    value={lang}
+                    checked={selectedLanguage === lang}
+                    onChange={() => onSelectLanguage(lang)}
+                    disabled={uploading}
+                  />
+                  <span className={`flag flag-${lang}`} aria-hidden="true" />
+                  <span className="cv-option-text">
+                    <strong>{languages[lang]} CV</strong>
+                    <span className="muted-meta">{active?.filename ?? "No file uploaded"}</span>
+                  </span>
+                  <span className={`badge ${active ? "badge-ok" : required ? "badge-warn" : "badge-muted"}`}>
+                    {active ? `Active v${active.version}` : required ? "Required" : "Optional"}
+                  </span>
+                  <span className="option-check"><Check /></span>
+                </label>
+              );
+            })}
           </div>
         </fieldset>
 
-        <div className="field">
-          <label htmlFor={fileInputId}>
-            PDF file <span aria-hidden="true">*</span>
-          </label>
-          <span id={fileHintId} className="field-hint">
-            Text-based PDF up to 20 MB. Scanned image-only PDFs without extractable text will be
-            rejected with an error.
-          </span>
+        {activeCV && (
+          <div className="cv-active">
+            <span className="muted-meta">
+              {activeCV.pageCount} {activeCV.pageCount === 1 ? "page" : "pages"} · {formatBytes(activeCV.sizeBytes)}
+            </span>
+            <div className="cv-list-actions">
+              <a href={cvFileUrl(activeCV.id)} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm">
+                Open PDF
+              </a>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => onInspect(activeCV)}>
+                Inspect text
+              </button>
+            </div>
+          </div>
+        )}
+
+        <label
+          className={`dropzone ${dragging ? "dragging" : ""}`}
+          htmlFor={fileInputId}
+          onDragOver={event => {
+            event.preventDefault();
+            if (!uploading) setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={event => {
+            event.preventDefault();
+            setDragging(false);
+            if (uploading) return;
+            if (event.dataTransfer.files.length !== 1) {
+              chooseFile(null);
+              setLocalError("Drop one PDF at a time.");
+              return;
+            }
+            chooseFile(event.dataTransfer.files[0]);
+          }}
+        >
           <input
             ref={fileInputRef}
             id={fileInputId}
-            name="file"
+            className="visually-hidden"
             type="file"
+            name="file"
             accept="application/pdf,.pdf"
+            aria-label={`Choose ${languages[selectedLanguage]} CV`}
             aria-describedby={fileHintId}
-            onChange={(e) => {
-              setLocalError(null);
-              setSelectedFile(e.target.files?.[0] ?? null);
-            }}
+            disabled={uploading}
+            onChange={event => chooseFile(event.target.files?.[0] ?? null)}
           />
-        </div>
+          <span className="upload-icon">{selectedFile ? <FileText /> : <CloudUpload />}</span>
+          <strong>
+            {selectedFile ? selectedFile.name : dragging ? "Drop to select" : (
+              <>Drag &amp; drop your CV or <span>browse files</span></>
+            )}
+          </strong>
+          <span id={fileHintId} className="field-hint">
+            {selectedFile ? `${formatBytes(selectedFile.size)} · Click to change file` : "Text-based PDF · Up to 20 MB"}
+          </span>
+        </label>
 
         {(localError || errorMessage) && (
-          <div className="inline-alert alert-error" role="alert">
-            <strong>Error:</strong> {localError || errorMessage}
+          <div className="inline-alert alert-error" role="alert">{localError || errorMessage}</div>
+        )}
+        {successMessage && !selectedFile && !localError && (
+          <div className="inline-alert alert-success" role="status">{successMessage}</div>
+        )}
+        {selectedFile && (
+          <div className="form-actions">
+            <button type="button" className="btn btn-secondary" disabled={uploading} onClick={() => chooseFile(null)}>
+              <X /> Cancel
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={uploading}>
+              <Upload /> {uploading ? "Processing…" : `Save ${languages[selectedLanguage]} CV`}
+            </button>
           </div>
         )}
-        {successMessage && (
-          <div className="inline-alert alert-success" role="status" aria-live="polite">
-            {successMessage}
-          </div>
-        )}
-
-        <div className="form-actions">
-          <button type="submit" className="btn btn-primary" disabled={uploading}>
-            {uploading ? "Extracting & saving..." : "Upload CV PDF"}
-          </button>
-        </div>
       </form>
 
       {cvs.length > 0 && (
-        <div className="cv-history">
-          <h3 className="section-subheading">Saved CV Versions ({cvs.length})</h3>
+        <details className="cv-history">
+          <summary><History /> Version history ({cvs.length})</summary>
           <ul className="cv-list">
             {cvs.map((cv) => (
               <li key={cv.id} className="cv-list-item">
@@ -292,7 +260,7 @@ export function CvManager({
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       )}
     </section>
   );

@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { ArrowRight, CalendarDays, Inbox, ListChecks, Mail, RefreshCw, Send, Zap } from "lucide-react";
 import { cvFileUrl } from "../api";
 import { A2uiReviewPanel } from "./A2uiReviewPanel";
 import type {
@@ -13,6 +14,7 @@ interface ApplicationsPanelProps {
   errorMessage: string | null;
   successMessage: string | null;
   busyAppId: number | null;
+  onBrowseVacancies: () => void;
   onRefresh: () => Promise<void>;
   onQueue: (appId: number, confirmNotSent?: boolean) => Promise<void>;
   onUpdateState: (appId: number, state: ApplicationState, reason: string) => Promise<void>;
@@ -74,6 +76,7 @@ export function ApplicationsPanel({
   errorMessage,
   successMessage,
   busyAppId,
+  onBrowseVacancies,
   onRefresh,
   onQueue,
   onUpdateState,
@@ -102,21 +105,17 @@ export function ApplicationsPanel({
         <div className="card-header">
           <div>
             <h2 id={headingId} className="card-title">
-              Applications &amp; Submission Queue
+              <span className="title-icon"><Send /></span> Submission queue
             </h2>
-            <p className="card-subtitle">
-              Track all five states, verify uncertain sends after interruptions, and record manual
-              submissions or employer updates.
-            </p>
           </div>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => void onRefresh()}>
-            Refresh
+            <RefreshCw /> Refresh
           </button>
         </div>
 
-        <div className="eval-meta-grid">
+        <div className="eval-meta-grid queue-stats">
           <div className="eval-stat">
-            <span className="muted-meta">Sending Account</span>
+            <span className="muted-meta"><Mail /> Sending account</span>
             <strong>
               {emailSettings.needsReconnect
                 ? "Reconnect needed"
@@ -126,7 +125,7 @@ export function ApplicationsPanel({
             </strong>
           </div>
           <div className="eval-stat">
-            <span className="muted-meta">Auto-Send</span>
+            <span className="muted-meta"><Zap /> Auto-send</span>
             <strong>
               {emailSettings.autoSendEnabled
                 ? emailSettings.sendingPaused
@@ -136,13 +135,13 @@ export function ApplicationsPanel({
             </strong>
           </div>
           <div className="eval-stat">
-            <span className="muted-meta">Daily Send Limit</span>
+            <span className="muted-meta"><CalendarDays /> Daily limit</span>
             <strong>
               {emailSettings.sentToday} / {emailSettings.dailySendLimit} sent today
             </strong>
           </div>
           <div className="eval-stat">
-            <span className="muted-meta">Queued Now</span>
+            <span className="muted-meta"><ListChecks /> Queued now</span>
             <strong>
               {applications.filter((a) => a.application.queuedForSend).length} waiting
             </strong>
@@ -158,7 +157,7 @@ export function ApplicationsPanel({
               aria-pressed={filter === t.key}
               onClick={() => setFilter(t.key)}
             >
-              {t.label} ({countFor(t.key)})
+              {t.label} <span>{countFor(t.key)}</span>
             </button>
           ))}
         </div>
@@ -175,15 +174,29 @@ export function ApplicationsPanel({
         )}
 
         {filtered.length === 0 ? (
-          <p className="muted-meta">
-            No applications match this filter yet. Evaluate a vacancy in{" "}
-            <strong>Vacancies &amp; Evaluation</strong> to create one.
-          </p>
+          <div className="empty-queue">
+            <span className="title-icon"><Inbox /></span>
+            <h3>{applications.length ? "No applications match this filter" : "No applications yet"}</h3>
+            {applications.length ? (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setFilter("all")}>
+                Show all applications
+              </button>
+            ) : (
+              <>
+                <p>Evaluate a vacancy to start tracking your applications here.</p>
+                <button type="button" className="btn btn-primary" onClick={onBrowseVacancies}>
+                  Go to vacancies <ArrowRight />
+                </button>
+              </>
+            )}
+          </div>
         ) : (
           <ul className="application-cards">
             {filtered.map((item) => {
               const { application: app, vacancy } = item;
               const isBusy = busyAppId === app.id;
+              const reviewing = app.state === "pending" &&
+                (reviewOpenIds[app.id] ?? Boolean(item.latestEvaluation?.missingAnswers?.length));
               return (
                 <li key={app.id} className="application-card">
                   <div className="application-card-head">
@@ -219,7 +232,8 @@ export function ApplicationsPanel({
                     </div>
                   </div>
 
-                  {(app.pendingReason || app.discardReason) && (
+                  {(app.pendingReason || app.discardReason) &&
+                    (item.hasUncertainAttempt || !reviewing || !item.latestEvaluation?.missingAnswers?.length) && (
                     <div
                       className={`inline-alert ${
                         item.hasUncertainAttempt || app.state === "discarded"
@@ -280,7 +294,7 @@ export function ApplicationsPanel({
                         rel="noopener noreferrer"
                         className="btn btn-secondary btn-sm"
                       >
-                        Open Official Form
+                        Open official form
                       </a>
                     )}
 
@@ -321,10 +335,7 @@ export function ApplicationsPanel({
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
-                        aria-expanded={
-                          reviewOpenIds[app.id] ??
-                          Boolean(item.latestEvaluation?.missingAnswers?.length)
-                        }
+                        aria-expanded={reviewing}
                         onClick={() =>
                           setReviewOpenIds((prev) => {
                             const current =
@@ -334,17 +345,12 @@ export function ApplicationsPanel({
                           })
                         }
                       >
-                        {(reviewOpenIds[app.id] ??
-                        Boolean(item.latestEvaluation?.missingAnswers?.length))
-                          ? "Hide A2UI Review"
-                          : "Open A2UI Review"}
+                        {reviewing ? "Hide review" : "Review application"}
                       </button>
                     )}
                   </div>
 
-                  {app.state === "pending" &&
-                    (reviewOpenIds[app.id] ??
-                      Boolean(item.latestEvaluation?.missingAnswers?.length)) && (
+                  {reviewing && (
                       <A2uiReviewPanel
                         applicationId={app.id}
                         revisionKey={`${app.latestEvaluationId ?? 0}-${app.updatedAt}`}

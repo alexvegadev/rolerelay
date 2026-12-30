@@ -135,8 +135,8 @@ export function A2uiReviewPanel({
   return (
     <div className="a2ui-panel-container" aria-busy={loading || submitting}>
       <div className="a2ui-panel-header">
-        <span className="a2ui-panel-label">A2UI v1.0 Review Panel</span>
-        {catalogId && <code className="inline-code">{catalogId}</code>}
+        <span className="a2ui-panel-label">Application review</span>
+        {catalogId && <span className="muted-meta" title={catalogId}>A2UI v1.0</span>}
       </div>
 
       {loading && <p className="muted-meta">Loading review panel...</p>}

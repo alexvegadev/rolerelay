@@ -11,6 +11,8 @@
   "dependencies": {
     "@a2ui/react": "^0.16.1",
     "@a2ui/web_core": "^0.16.1",
+    "@fontsource-variable/inter": "6.0.1",
+    "lucide-react": "1.96.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "zod": "^3.25.76"

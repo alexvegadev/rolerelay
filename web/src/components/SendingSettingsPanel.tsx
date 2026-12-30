@@ -84,12 +84,11 @@ export function SendingSettingsPanel({
       <div className="card-header">
         <div>
           <h2 id={headingId} className="card-title">
-            Sending Account &amp; Automatic Dispatch
+            Sending account
           </h2>
           <p className="card-subtitle">
-            Connect an SMTP account to send qualifying email applications with attached CV PDFs.
-            Passwords are stored in your OS credential store (
-            <code>{settings.credentialBackend || "os-credential-store"}</code>), never in SQLite.
+            Connect an SMTP account to send applications with your CV attached.
+            Your operating system stores the password.
           </p>
         </div>
         <span
@@ -120,7 +119,7 @@ export function SendingSettingsPanel({
       <form className="profile-form" onSubmit={handleSubmit}>
         <div className="field-grid-two">
           <div className="field">
-            <label htmlFor={hostId}>SMTP Host</label>
+            <label htmlFor={hostId}>SMTP host</label>
             <input
               id={hostId}
               type="text"
@@ -134,7 +133,7 @@ export function SendingSettingsPanel({
           </div>
 
           <div className="field">
-            <label htmlFor={portId}>SMTP Port</label>
+            <label htmlFor={portId}>SMTP port</label>
             <input
               id={portId}
               type="text"
@@ -172,7 +171,7 @@ export function SendingSettingsPanel({
 
         <div className="field-grid-two">
           <div className="field">
-            <label htmlFor={userId}>SMTP Username</label>
+            <label htmlFor={userId}>SMTP username</label>
             <input
               id={userId}
               type="text"
@@ -188,8 +187,7 @@ export function SendingSettingsPanel({
 
           <div className="field">
             <label htmlFor={passId}>
-              SMTP Password / App Password{" "}
-              {settings.hasCredentials ? "(saved in OS store — leave blank to keep)" : ""}
+              Password or app password {settings.hasCredentials ? "(leave blank to keep)" : ""}
             </label>
             <input
               id={passId}
@@ -204,7 +202,7 @@ export function SendingSettingsPanel({
 
         <div className="field-grid-two">
           <div className="field">
-            <label htmlFor={fromNameId}>From Name</label>
+            <label htmlFor={fromNameId}>Sender name</label>
             <input
               id={fromNameId}
               type="text"
@@ -215,7 +213,7 @@ export function SendingSettingsPanel({
           </div>
 
           <div className="field">
-            <label htmlFor={fromEmailId}>From Email</label>
+            <label htmlFor={fromEmailId}>Sender email</label>
             <input
               id={fromEmailId}
               type="email"

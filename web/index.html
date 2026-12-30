@@ -4,6 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="./src/mark.svg" type="image/svg+xml" />
+    <script>
+      try {
+        const theme = localStorage.getItem("rolerelay-theme");
+        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
     <title>RoleRelay — Local AI Job Application Assistant</title>
     <link rel="stylesheet" href="./src/styles.css" />
   </head>

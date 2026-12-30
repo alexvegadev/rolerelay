@@ -1,4 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
+import {
+  BriefcaseBusiness, Building2, CheckCircle2, House, Languages, Laptop,
+  Mail, MapPin, PanelsTopLeft, Save, SlidersHorizontal, UserRound,
+} from "lucide-react";
 import type { FormEvent } from "react";
 import type { LanguageMode, Profile, ProfileUpdatePayload, WorkArrangement } from "../types";
 
@@ -7,36 +11,37 @@ interface ProfileFormProps {
   saving: boolean;
   errorMessage: string | null;
   successMessage: string | null;
+  onEdit: () => void;
   onSave: (payload: ProfileUpdatePayload) => Promise<void>;
 }
 
-const WORK_OPTIONS: { value: WorkArrangement; label: string; hint: string }[] = [
-  { value: "remote", label: "Remote", hint: "Fully remote roles" },
-  { value: "hybrid", label: "Hybrid", hint: "Mixed remote and office" },
-  { value: "onsite", label: "On-site", hint: "In-office roles" },
-  { value: "any", label: "Any", hint: "No arrangement restriction" },
-];
+const WORK_OPTIONS = [
+  { value: "remote", label: "Remote", icon: House },
+  { value: "hybrid", label: "Hybrid", icon: Laptop },
+  { value: "onsite", label: "On-site", icon: Building2 },
+  { value: "any", label: "Any", icon: PanelsTopLeft },
+] as const;
 
-const LANGUAGE_OPTIONS: { value: LanguageMode; label: string; hint: string }[] = [
-  { value: "en", label: "English only", hint: "Requires 1 English PDF CV" },
-  { value: "es", label: "Spanish only", hint: "Requires 1 Spanish PDF CV" },
-  { value: "both", label: "Both (English & Spanish)", hint: "Requires 2 separate PDF CVs" },
-];
+const LANGUAGE_OPTIONS = [
+  { value: "en", label: "English" },
+  { value: "es", label: "Spanish" },
+  { value: "both", label: "Both" },
+] as const;
 
 export function ProfileForm({
   profile,
   saving,
   errorMessage,
   successMessage,
+  onEdit,
   onSave,
 }: ProfileFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const headingId = useId();
   const fullNameId = useId();
   const emailId = useId();
-  const emailHintId = useId();
   const emailErrId = useId();
-  const rolesId = useId();
+  const rolesId = "target-roles";
   const rolesHintId = useId();
   const rolesErrId = useId();
   const locationId = useId();
@@ -59,6 +64,10 @@ export function ProfileForm({
   const [submittedOnce, setSubmittedOnce] = useState(false);
 
   useEffect(() => {
+    if (errorMessage) formRef.current?.querySelector<HTMLElement>('[role="alert"]')?.focus();
+  }, [errorMessage]);
+
+  useEffect(() => {
     setFullName(profile.fullName);
     setEmail(profile.email);
     setRolesText(profile.targetRoles.join(", "));
@@ -66,8 +75,12 @@ export function ProfileForm({
     setWorkArrangement(profile.workArrangement);
     setLanguageMode(profile.languageMode);
     setFitThreshold(profile.fitThreshold);
+  }, [profile.fullName, profile.email, profile.targetRoles, profile.location,
+    profile.workArrangement, profile.languageMode, profile.fitThreshold]);
+
+  useEffect(() => {
     setDailySendLimit(profile.dailySendLimit);
-  }, [profile]);
+  }, [profile.dailySendLimit]);
 
   const parsedRoles = rolesText
     .split(/[,\n]+/)
@@ -111,19 +124,20 @@ export function ProfileForm({
   };
 
   return (
-    <section className="card" aria-labelledby={headingId}>
+    <section className="card profile-card" aria-labelledby={headingId}>
       <div className="card-header">
-        <div>
-          <h2 id={headingId} className="card-title">
-            Profile &amp; Preferences
-          </h2>
-          <p className="card-subtitle">
-            Define target roles, location, work arrangement, and application language mode.
-          </p>
-        </div>
+        <h2 id={headingId} className="card-title">
+          <span className="title-icon"><UserRound /></span>
+          Profile &amp; preferences
+        </h2>
+        {successMessage && (
+          <span className="saved" role="status"><CheckCircle2 /> {successMessage}</span>
+        )}
       </div>
 
       <form
+        id="profile-form"
+        onChange={onEdit}
         ref={formRef}
         className="profile-form"
         method="POST"
@@ -135,38 +149,41 @@ export function ProfileForm({
         <div className="field-grid-two">
           <div className="field">
             <label htmlFor={fullNameId}>Full name</label>
-            <input
-              id={fullNameId}
-              name="fullName"
-              type="text"
-              autoComplete="name"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="e.g. Ana Martinez"
-            />
+            <div className="input-wrap">
+              <UserRound />
+              <input
+                id={fullNameId}
+                name="fullName"
+                type="text"
+                autoComplete="name"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Your full name"
+              />
+            </div>
           </div>
 
           <div className="field">
             <label htmlFor={emailId}>Contact email</label>
-            <span id={emailHintId} className="field-hint">
-              Format: you@example.com
-            </span>
-            <input
-              id={emailId}
-              name="email"
-              type="email"
-              autoComplete="email"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
-              aria-invalid={emailInvalid ? "true" : "false"}
-              aria-describedby={emailInvalid ? `${emailHintId} ${emailErrId}` : emailHintId}
-              className={emailInvalid ? "user-invalid-fallback" : undefined}
-              placeholder="you@example.com"
-            />
+            <div className="input-wrap">
+              <Mail />
+              <input
+                id={emailId}
+                name="email"
+                type="email"
+                autoComplete="email"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
+                aria-invalid={emailInvalid ? "true" : "false"}
+                aria-describedby={emailInvalid ? emailErrId : undefined}
+                className={emailInvalid ? "user-invalid-fallback" : undefined}
+                placeholder="you@example.com"
+              />
+            </div>
             {emailInvalid && (
               <div id={emailErrId} className="field-error">
                 <span className="error-prefix">Error:</span> Enter an email address in the format
@@ -180,22 +197,23 @@ export function ProfileForm({
           <label htmlFor={rolesId}>
             Target roles <span aria-hidden="true">*</span>
           </label>
-          <span id={rolesHintId} className="field-hint">
-            Separate multiple roles with commas or new lines (e.g. Backend Engineer, Go Developer).
-          </span>
-          <textarea
-            id={rolesId}
-            name="targetRoles"
-            rows={2}
-            required
-            value={rolesText}
-            onChange={(e) => setRolesText(e.target.value)}
-            onBlur={() => setTouched((prev) => ({ ...prev, roles: true }))}
-            aria-invalid={rolesInvalid ? "true" : "false"}
-            aria-describedby={rolesInvalid ? `${rolesHintId} ${rolesErrId}` : rolesHintId}
-            className={rolesInvalid ? "user-invalid-fallback" : undefined}
-            placeholder="Backend Engineer, Full-Stack Engineer"
-          />
+          <div className="input-wrap">
+            <BriefcaseBusiness />
+            <textarea
+              id={rolesId}
+              name="targetRoles"
+              rows={2}
+              required
+              value={rolesText}
+              onChange={(e) => setRolesText(e.target.value)}
+              onBlur={() => setTouched((prev) => ({ ...prev, roles: true }))}
+              aria-invalid={rolesInvalid ? "true" : "false"}
+              aria-describedby={rolesInvalid ? `${rolesHintId} ${rolesErrId}` : rolesHintId}
+              className={rolesInvalid ? "user-invalid-fallback" : undefined}
+              placeholder="e.g. Backend Engineer, Full Stack Developer"
+            />
+          </div>
+          <span id={rolesHintId} className="field-hint">Separate roles with commas or new lines.</span>
           {rolesInvalid && (
             <div id={rolesErrId} className="field-error">
               <span className="error-prefix">Error:</span> Enter at least one target role.
@@ -205,61 +223,65 @@ export function ProfileForm({
 
         <div className="field">
           <label htmlFor={locationId}>Preferred location</label>
-          <input
-            id={locationId}
-            name="location"
-            type="text"
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            placeholder="e.g. Buenos Aires, Madrid, or US/LATAM Remote"
-          />
+          <div className="input-wrap">
+            <MapPin />
+            <input
+              id={locationId}
+              name="location"
+              type="text"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder="City, country, or region"
+            />
+          </div>
         </div>
 
         <fieldset className="choice-fieldset">
           <legend>Work arrangement</legend>
-          <div className="radio-grid">
-            {WORK_OPTIONS.map((opt) => (
-              <label key={opt.value} className="radio-card">
+          <div className="option-row work-options">
+            {WORK_OPTIONS.map(({ value, label, icon: Icon }) => (
+              <label key={value}>
                 <input
                   type="radio"
+                  className="visually-hidden"
                   name="workArrangement"
-                  value={opt.value}
-                  checked={workArrangement === opt.value}
-                  onChange={() => setWorkArrangement(opt.value)}
+                  value={value}
+                  checked={workArrangement === value}
+                  onChange={() => setWorkArrangement(value)}
                 />
-                <span className="radio-card-text">
-                  <span className="radio-card-title">{opt.label}</span>
-                  <span className="radio-card-hint">{opt.hint}</span>
-                </span>
+                <Icon /> {label}
               </label>
             ))}
           </div>
         </fieldset>
 
         <fieldset className="choice-fieldset">
-          <legend>Application language mode</legend>
-          <div className="radio-grid radio-grid-three">
-            {LANGUAGE_OPTIONS.map((opt) => (
-              <label key={opt.value} className="radio-card">
+          <legend>Application language</legend>
+          <div className="option-row language-options">
+            {LANGUAGE_OPTIONS.map(({ value, label }) => (
+              <label key={value}>
                 <input
                   type="radio"
+                  className="visually-hidden"
                   name="languageMode"
-                  value={opt.value}
-                  checked={languageMode === opt.value}
-                  onChange={() => setLanguageMode(opt.value)}
+                  value={value}
+                  checked={languageMode === value}
+                  onChange={() => setLanguageMode(value)}
                 />
-                <span className="radio-card-text">
-                  <span className="radio-card-title">{opt.label}</span>
-                  <span className="radio-card-hint">{opt.hint}</span>
-                </span>
+                {value === "both" ? <Languages /> : <span className={`flag flag-${value}`} aria-hidden="true" />}
+                {label}
               </label>
             ))}
           </div>
+          {languageMode === "both" && (
+            <span className="field-hint">Upload a separate CV for each language.</span>
+          )}
         </fieldset>
 
+        <h3 className="form-divider"><SlidersHorizontal /> Application limits</h3>
         <div className="field-grid-two">
           <div className="field">
-            <label htmlFor={thresholdId}>Minimum fit threshold ({fitThreshold}%)</label>
+            <label htmlFor={thresholdId}>Minimum fit <span className="fit-value">{fitThreshold}%</span></label>
             <input
               id={thresholdId}
               name="fitThreshold"
@@ -273,7 +295,7 @@ export function ProfileForm({
           </div>
 
           <div className="field">
-            <label htmlFor={limitId}>Daily automatic send limit</label>
+            <label htmlFor={limitId}>Daily send limit</label>
             <input
               id={limitId}
               name="dailySendLimit"
@@ -291,19 +313,15 @@ export function ProfileForm({
         </div>
 
         {errorMessage && (
-          <div className="inline-alert alert-error" role="alert">
+          <div className="inline-alert alert-error" role="alert" tabIndex={-1}>
             <strong>Error:</strong> {errorMessage}
-          </div>
-        )}
-        {successMessage && (
-          <div className="inline-alert alert-success" role="status" aria-live="polite">
-            {successMessage}
           </div>
         )}
 
         <div className="form-actions">
+          {successMessage && <span className="saved"><CheckCircle2 /> {successMessage}</span>}
           <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? "Saving profile..." : "Save profile"}
+            <Save /> {saving ? "Saving…" : "Save profile"}
           </button>
         </div>
       </form>

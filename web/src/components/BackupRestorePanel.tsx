@@ -95,29 +95,27 @@ export function BackupRestorePanel({
       <div className="card-header">
         <div>
           <h2 id={headingId} className="card-title">
-            SQLite Backup &amp; Restore
+            Backup &amp; restore
           </h2>
           <p className="card-subtitle">
-            Export a consistent single-file SQLite snapshot of your profile, both CV versions,
-            vacancies, evaluation evidence, and submission history. Sending passwords remain in the
-            OS credential store and must be reconnected after moving to another machine.
+            Save your profile, CVs, vacancies, evaluations, and application history in one SQLite file.
+            Reconnect your email account after restoring on a different computer.
           </p>
         </div>
       </div>
 
       <div className="workspace-grid">
         <div className="cv-slot">
-          <div className="slot-lang-title">Export consistent backup</div>
+          <div className="slot-lang-title">Export backup</div>
           <p className="muted-meta">
-            Active database: <code className="inline-code">{dbPath}</code>
+            Active database <code className="inline-code db-path">{dbPath}</code>
           </p>
           <p className="muted-meta">
-            Uses SQLite <code>VACUUM INTO</code> with integrity verification so the download is safe
-            while the worker is active.
+            You can download a backup while the worker is running.
           </p>
           <div className="form-actions">
             <a href={backupExportUrl()} download className="btn btn-primary btn-sm">
-              Download SQLite Backup
+              Download backup
             </a>
           </div>
         </div>

@@ -49,7 +49,7 @@ const MissingAnswerBannerComponent = createComponentImplementation(
             <div className="a2ui-case-tags">
               {cases.map((c) => (
                 <span key={c} className="badge badge-lang">
-                  A2UI case: {c}
+                  {c.replaceAll("_", " ")}
                 </span>
               ))}
             </div>

@@ -56,12 +56,11 @@ export function ModelSettingsPanel({
       <div className="card-header">
         <div>
           <h2 id={headingId} className="card-title">
-            AI Evaluation Endpoint
+            AI evaluation
           </h2>
           <p className="card-subtitle">
-            Use the built-in offline bilingual evaluator or connect any hosted/local
-            OpenAI-compatible endpoint (OpenAI, Ollama, LM Studio, vLLM). Go always verifies every
-            cited CV excerpt before qualifying an application.
+            Choose how to match job requirements to your CV. RoleRelay checks each excerpt against the
+            original text before qualifying an application.
           </p>
         </div>
       </div>
@@ -79,9 +78,9 @@ export function ModelSettingsPanel({
                 onChange={() => setProvider("local_heuristic")}
               />
               <span className="radio-card-text">
-                <span className="radio-card-title">Built-in Local Bilingual Evaluator</span>
+                <span className="radio-card-title">Local evaluator</span>
                 <span className="radio-card-hint">
-                  Zero external API calls; deterministic EN/ES requirement &amp; CV matching.
+                  Match English and Spanish CVs offline.
                 </span>
               </span>
             </label>
@@ -95,9 +94,9 @@ export function ModelSettingsPanel({
                 onChange={() => setProvider("openai_compatible")}
               />
               <span className="radio-card-text">
-                <span className="radio-card-title">OpenAI-Compatible Endpoint</span>
+                <span className="radio-card-title">OpenAI-compatible endpoint</span>
                 <span className="radio-card-hint">
-                  Hosted API or local model server supporting /chat/completions JSON output.
+                  Connect to a hosted API or local model that supports /chat/completions JSON output.
                 </span>
               </span>
             </label>

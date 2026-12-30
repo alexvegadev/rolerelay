@@ -54,9 +54,25 @@ import type {
   VacancyWithEvaluation,
 } from "./types";
 
-type ActiveSection = "profile" | "vacancies" | "applications" | "settings";
+import { ArrowRight, DatabaseBackup, HardDrive, Mail, Save, Sparkles } from "lucide-react";
+import { ProfileSetup } from "./components/ProfileSetup";
+import { WorkspaceHeader, type ActiveSection } from "./components/WorkspaceHeader";
+
+const pageTitles = {
+  profile: "Profile & CVs",
+  vacancies: "Vacancies",
+  applications: "Applications",
+  settings: "Settings",
+};
+
+const settingsSections = [
+  { key: "sending", title: "Sending account", icon: Mail },
+  { key: "model", title: "AI evaluation", icon: Sparkles },
+  { key: "backup", title: "Backup & restore", icon: DatabaseBackup },
+] as const;
 
 export function App() {
+  const [settingsPage, setSettingsPage] = useState<(typeof settingsSections)[number]["key"]>("sending");
   const [section, setSection] = useState<ActiveSection>("profile");
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [bundle, setBundle] = useState<ProfileBundle | null>(null);
@@ -92,6 +108,7 @@ export function App() {
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
 
+  const [uploadLanguage, setUploadLanguage] = useState<CVLanguage>("en");
   const [uploadingCV, setUploadingCV] = useState(false);
   const [cvError, setCvError] = useState<string | null>(null);
   const [cvSuccess, setCvSuccess] = useState<string | null>(null);
@@ -121,6 +138,7 @@ export function App() {
   const [backupSuccess, setBackupSuccess] = useState<string | null>(null);
   const [lastRestoreSummary, setLastRestoreSummary] = useState<RestoreSummary | null>(null);
 
+  const [workerError, setWorkerError] = useState<string | null>(null);
   const [workerBusy, setWorkerBusy] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const [exiting, setExiting] = useState(false);
@@ -141,6 +159,7 @@ export function App() {
       ]);
       setStatus(st);
       setBundle(prof);
+      setUploadLanguage(prof.readiness.missingLanguages[0] ?? prof.readiness.requiredLanguages[0]);
       setBoards(brds.boards);
       setVacancies(vacs.vacancies);
       setApplications(apps.applications);
@@ -182,7 +201,11 @@ export function App() {
     try {
       const updated = await saveProfile(payload);
       setBundle(updated);
-      setProfileSuccess("Profile saved to local SQLite.");
+      if (updated.profile.languageMode !== bundle?.profile.languageMode) {
+        setUploadLanguage(updated.readiness.missingLanguages[0] ?? updated.readiness.requiredLanguages[0]);
+      }
+      setProfileSuccess("Profile saved.");
+      setEmailSettings(prev => ({ ...prev, dailySendLimit: updated.profile.dailySendLimit }));
     } catch (err) {
       setProfileError(err instanceof ApiError ? err.message : "Could not save profile.");
     } finally {
@@ -215,6 +238,7 @@ export function App() {
     try {
       const result = await activateCV(id);
       setBundle((prev) => (prev ? { ...prev, cvs: result.cvs, readiness: result.readiness } : prev));
+      setUploadLanguage(result.cv.language);
       setCvSuccess(`Activated ${result.cv.filename} (v${result.cv.version}).`);
     } catch (err) {
       setCvError(err instanceof ApiError ? err.message : "Failed to activate CV.");
@@ -384,6 +408,9 @@ export function App() {
     try {
       const res = await saveEmailSettings(next);
       setEmailSettings(res.settings);
+      setBundle(prev => prev ? {
+        ...prev, profile: { ...prev.profile, dailySendLimit: res.settings.dailySendLimit },
+      } : prev);
       const st = await fetchStatus();
       setStatus(st);
       setEmailSuccess("Sending account settings saved (password stored in OS credential store).");
@@ -460,10 +487,13 @@ export function App() {
   const handleToggleWorker = async () => {
     if (!status) return;
     setWorkerBusy(true);
+    setWorkerError(null);
     try {
       const res = status.worker.paused ? await resumeWorker() : await pauseWorker();
       setStatus((prev) => (prev ? { ...prev, worker: res.worker } : prev));
       setEmailSettings((prev) => ({ ...prev, sendingPaused: res.worker.paused }));
+    } catch (err) {
+      setWorkerError(err instanceof ApiError ? err.message : "Could not update the worker.");
     } finally {
       setWorkerBusy(false);
     }
@@ -483,6 +513,12 @@ export function App() {
     }
   };
 
+  function navigate(next: ActiveSection) {
+    setSection(next);
+    if (next === "applications") void refreshApplications();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
   if (stoppedMessage) {
     return (
       <main className="stopped-screen">
@@ -499,84 +535,15 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <div className="topbar-inner">
-          <div className="brand-block">
-            <span className="brand-mark" aria-hidden="true">
-              RR
-            </span>
-            <div>
-              <h1 className="brand-name">RoleRelay</h1>
-              <p className="brand-tagline">Local AI job evaluation &amp; application assistant</p>
-            </div>
-          </div>
-
-          <div className="topbar-controls">
-            {status && (
-              <>
-                <span className="pill pill-neutral" title={status.dbPath}>
-                  Storage: <strong>{status.storageMode}</strong>
-                </span>
-                <button
-                  type="button"
-                  className={`pill pill-button ${status.worker.paused ? "pill-warn" : "pill-ok"}`}
-                  onClick={handleToggleWorker}
-                  disabled={workerBusy}
-                >
-                  Worker: <strong>{status.worker.paused ? "Paused" : "Running"}</strong>
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              className="btn btn-danger-outline btn-sm"
-              onClick={() => setExitOpen(true)}
-            >
-              Exit
-            </button>
-          </div>
-        </div>
-
-        <nav className="section-nav" aria-label="Workspace sections">
-          <div className="section-nav-inner">
-            <button
-              type="button"
-              className="nav-item"
-              aria-current={section === "profile" ? "page" : undefined}
-              onClick={() => setSection("profile")}
-            >
-              Profile &amp; CVs
-            </button>
-            <button
-              type="button"
-              className="nav-item"
-              aria-current={section === "vacancies" ? "page" : undefined}
-              onClick={() => setSection("vacancies")}
-            >
-              Vacancies &amp; Evaluation ({vacancies.length})
-            </button>
-            <button
-              type="button"
-              className="nav-item"
-              aria-current={section === "applications" ? "page" : undefined}
-              onClick={() => {
-                setSection("applications");
-                void refreshApplications();
-              }}
-            >
-              Applications &amp; Queue ({applications.length})
-            </button>
-            <button
-              type="button"
-              className="nav-item"
-              aria-current={section === "settings" ? "page" : undefined}
-              onClick={() => setSection("settings")}
-            >
-              Settings &amp; Backup
-            </button>
-          </div>
-        </nav>
-      </header>
+      <WorkspaceHeader
+        section={section}
+        status={status}
+        counts={{ vacancies: vacancies.length, applications: applications.length }}
+        workerBusy={workerBusy}
+        onNavigate={navigate}
+        onToggleWorker={handleToggleWorker}
+        onExit={() => setExitOpen(true)}
+      />
 
       <main className="main-container">
         {loading && (
@@ -598,45 +565,50 @@ export function App() {
 
         {!loading && bundle && status && (
           <>
-            <section
-              className={`readiness-banner ${bundle.readiness.ready ? "readiness-ok" : "readiness-warn"}`}
-              aria-live="polite"
-            >
-              <div>
-                <div className="readiness-title">
-                  {bundle.readiness.ready ? "Profile & CVs ready" : "Complete your profile setup"}
-                </div>
-                {bundle.readiness.ready ? (
-                  <p className="readiness-desc">
-                    Required CV documents are saved in SQLite and ready for bilingual evaluation and
-                    submission.
-                  </p>
-                ) : (
-                  <ul className="readiness-issues">
-                    {bundle.readiness.issues.map((issue) => (
-                      <li key={issue}>{issue}</li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-              <div className="storage-meta">
-                <div className="muted-meta">Database file</div>
-                <code className="db-path">{status.dbPath}</code>
-              </div>
-            </section>
+            <div className="page-heading">
+              <h1>{pageTitles[section]}</h1>
+              {section === "profile" && (
+                <button className="btn btn-primary" type="submit" form="profile-form" disabled={savingProfile}>
+                  <Save /> {savingProfile ? "Saving…" : "Save profile"}
+                </button>
+              )}
+              {section !== "profile" && section !== "settings" && !bundle.readiness.ready && (
+                <button className="btn btn-secondary btn-sm" type="button" onClick={() => navigate("profile")}>
+                  Complete profile setup <ArrowRight />
+                </button>
+              )}
+            </div>
 
-            {section === "profile" && (
-              <div className="workspace-grid">
+            {workerError && <div className="inline-alert alert-error" role="alert">{workerError}</div>}
+            <div className="profile-workspace" hidden={section !== "profile"}>
+              <ProfileSetup
+                bundle={bundle}
+                onChooseCV={language => {
+                  setUploadLanguage(language);
+                  document.getElementById("cv-file")?.focus();
+                }}
+              />
+              <div className="workspace-grid profile-grid">
                 <ProfileForm
                   profile={bundle.profile}
                   saving={savingProfile}
                   errorMessage={profileError}
                   successMessage={profileSuccess}
+                  onEdit={() => {
+                    setProfileSuccess(null);
+                    setProfileError(null);
+                  }}
                   onSave={handleSaveProfile}
                 />
 
                 <CvManager
                   languageMode={bundle.profile.languageMode}
+                  selectedLanguage={uploadLanguage}
+                  onSelectLanguage={setUploadLanguage}
+                  onChangeFile={() => {
+                    setCvError(null);
+                    setCvSuccess(null);
+                  }}
                   cvs={bundle.cvs}
                   uploading={uploadingCV}
                   errorMessage={cvError}
@@ -647,7 +619,7 @@ export function App() {
                   onInspect={(cv) => setPreviewCV(cv)}
                 />
               </div>
-            )}
+            </div>
 
             {section === "vacancies" && (
               <VacanciesPanel
@@ -675,6 +647,7 @@ export function App() {
                 successMessage={appSuccess}
                 busyAppId={busyAppId}
                 onRefresh={refreshApplications}
+                onBrowseVacancies={() => navigate("vacancies")}
                 onQueue={handleQueueApplication}
                 onUpdateState={handleUpdateAppState}
                 onA2UIUpdated={(updated, message) => {
@@ -687,45 +660,54 @@ export function App() {
             )}
 
             {section === "settings" && (
-              <div className="vacancies-layout">
-                <BackupRestorePanel
-                  dbPath={status.dbPath}
-                  restoring={restoringBackup}
-                  errorMessage={backupError}
-                  successMessage={backupSuccess}
-                  lastSummary={lastRestoreSummary}
-                  onRestore={handleRestoreBackup}
-                />
-
-                <SendingSettingsPanel
-                  settings={emailSettings}
-                  saving={savingEmail}
-                  testing={testingEmail}
-                  errorMessage={emailError}
-                  successMessage={emailSuccess}
-                  onSave={handleSaveEmailSettings}
-                  onTest={handleTestEmail}
-                  onDisconnect={handleDisconnectEmail}
-                />
-
-                <ModelSettingsPanel
-                  settings={modelSettings}
-                  saving={savingModel}
-                  errorMessage={modelError}
-                  successMessage={modelSuccess}
-                  onSave={handleSaveModelSettings}
-                />
+              <div className="settings-layout">
+                <nav className="settings-nav" aria-label="Settings sections">
+                  {settingsSections.map(({ key, title, icon: Icon }) => (
+                    <button key={key} type="button" onClick={() => setSettingsPage(key)}
+                      aria-current={settingsPage === key ? "page" : undefined}>
+                      <Icon /> {title}
+                    </button>
+                  ))}
+                </nav>
+                <div hidden={settingsPage !== "backup"}>
+                  <BackupRestorePanel
+                    dbPath={status.dbPath}
+                    restoring={restoringBackup}
+                    errorMessage={backupError}
+                    successMessage={backupSuccess}
+                    lastSummary={lastRestoreSummary}
+                    onRestore={handleRestoreBackup}
+                  />
+                </div>
+                <div hidden={settingsPage !== "sending"}>
+                  <SendingSettingsPanel
+                    settings={emailSettings}
+                    saving={savingEmail}
+                    testing={testingEmail}
+                    errorMessage={emailError}
+                    successMessage={emailSuccess}
+                    onSave={handleSaveEmailSettings}
+                    onTest={handleTestEmail}
+                    onDisconnect={handleDisconnectEmail}
+                  />
+                </div>
+                <div hidden={settingsPage !== "model"}>
+                  <ModelSettingsPanel
+                    settings={modelSettings}
+                    saving={savingModel}
+                    errorMessage={modelError}
+                    successMessage={modelSuccess}
+                    onSave={handleSaveModelSettings}
+                  />
+                </div>
               </div>
             )}
 
-            <footer className="phase-footer">
+            <footer className="workspace-footer">
+              <span><HardDrive /> Local storage · {status.storageMode}</span>
               <span>
-                RoleRelay v{status.version} · Schema v{status.schemaVersion} · Loopback{" "}
-                <code>{status.address}</code>
-              </span>
-              <span>
-                All MVP milestones active · Portable &amp; Installed SQLite · Bilingual Evaluation ·
-                SMTP Worker · A2UI v1.0 · Backup &amp; Restore
+                RoleRelay v{status.version}
+                {section === "settings" && <> · Schema v{status.schemaVersion} · {status.address}</>}
               </span>
             </footer>
           </>

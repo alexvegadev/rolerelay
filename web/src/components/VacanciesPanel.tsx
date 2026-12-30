@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import type { FormEvent } from "react";
+import { ArrowLeft, BriefcaseBusiness, Building2, FilePlus2, Plus, Save, ScanSearch } from "lucide-react";
 import { cvFileUrl } from "../api";
 import type {
   JobBoard,
@@ -95,10 +96,11 @@ export function VacanciesPanel({
   onSyncBoard,
   onDeleteBoard,
 }: VacanciesPanelProps) {
+  const [adding, setAdding] = useState(false);
+  const showForms = adding || vacancies.length === 0;
   const manualHeadingId = useId();
   const boardsHeadingId = useId();
   const listHeadingId = useId();
-  const findingsCaptionId = useId();
 
   const titleId = useId();
   const companyId = useId();
@@ -135,6 +137,8 @@ export function VacanciesPanel({
     const createdId = await onCreateVacancy(form);
     if (createdId !== null) {
       setSelectedVacancyId(createdId);
+      setAdding(false);
+      window.scrollTo({ top: 0, behavior: "instant" });
       setForm({
         companyName: "",
         title: "",
@@ -174,17 +178,18 @@ export function VacanciesPanel({
         </div>
       )}
 
-      <div className="workspace-grid">
+      {adding && vacancies.length > 0 && (
+        <button type="button" className="back-link" onClick={() => setAdding(false)}>
+          <ArrowLeft /> Back to vacancies ({vacancies.length})
+        </button>
+      )}
+      <div className="workspace-grid import-grid" hidden={!showForms}>
         <section className="card" aria-labelledby={manualHeadingId}>
           <div className="card-header">
             <div>
               <h2 id={manualHeadingId} className="card-title">
-                Add Vacancy Manually
+                <span className="title-icon"><FilePlus2 /></span> Add a vacancy
               </h2>
-              <p className="card-subtitle">
-                Paste a job opening in English or Spanish. Duplicates with the same canonical URL
-                are linked automatically.
-              </p>
             </div>
             <div className="sample-btn-row">
               <button
@@ -204,6 +209,9 @@ export function VacanciesPanel({
             </div>
           </div>
 
+          <p className="card-subtitle">
+            Paste a job listing in English or Spanish. RoleRelay links duplicates by URL.
+          </p>
           <form className="profile-form" onSubmit={handleManualSubmit}>
             <div className="field-grid-two">
               <div className="field">
@@ -273,7 +281,7 @@ export function VacanciesPanel({
               />
             </div>
 
-            <div className="field-grid-two">
+            <div className="field-grid-two vacancy-options">
               <fieldset className="choice-fieldset">
                 <legend>Work arrangement</legend>
                 <div className="radio-inline-group">
@@ -286,7 +294,7 @@ export function VacanciesPanel({
                         checked={form.workArrangement === opt}
                         onChange={() => setForm({ ...form, workArrangement: opt })}
                       />
-                      <span>{opt === "unknown" ? "Auto" : opt}</span>
+                      <span>{opt === "unknown" ? "Auto" : opt === "onsite" ? "On-site" : opt}</span>
                     </label>
                   ))}
                 </div>
@@ -332,7 +340,7 @@ export function VacanciesPanel({
 
             <div className="form-actions">
               <button type="submit" className="btn btn-primary">
-                Save vacancy
+                <Save /> Save vacancy
               </button>
             </div>
           </form>
@@ -342,14 +350,13 @@ export function VacanciesPanel({
           <div className="card-header">
             <div>
               <h2 id={boardsHeadingId} className="card-title">
-                Company Job Boards
+                <span className="title-icon"><Building2 /></span> Company job boards
               </h2>
-              <p className="card-subtitle">
-                Import openings from public Greenhouse and Lever boards with automatic
-                deduplication.
-              </p>
             </div>
           </div>
+          <p className="card-subtitle">
+            Sync openings from Greenhouse and Lever. RoleRelay skips duplicates.
+          </p>
 
           <form className="profile-form" onSubmit={handleBoardSubmit}>
             <fieldset className="choice-fieldset">
@@ -409,13 +416,13 @@ export function VacanciesPanel({
 
             <div className="form-actions">
               <button type="submit" className="btn btn-secondary">
-                Add job board
+                <Plus /> Add job board
               </button>
             </div>
           </form>
 
           {boards.length === 0 ? (
-            <p className="muted-meta">No company boards configured yet.</p>
+            <p className="board-empty"><Building2 /> No job boards connected yet.</p>
           ) : (
             <ul className="cv-list">
               {boards.map((b) => (
@@ -456,25 +463,19 @@ export function VacanciesPanel({
         </section>
       </div>
 
-      <section className="card" aria-labelledby={listHeadingId}>
+      <section className="card" aria-labelledby={listHeadingId} hidden={showForms}>
         <div className="card-header">
           <div>
             <h2 id={listHeadingId} className="card-title">
-              Imported Vacancies &amp; Bilingual Evaluation ({vacancies.length})
+              <span className="title-icon"><BriefcaseBusiness /></span> Saved vacancies ({vacancies.length})
             </h2>
-            <p className="card-subtitle">
-              Evaluate openings against your active CV(s). Go verifies every cited excerpt directly
-              against the selected CV text.
-            </p>
           </div>
+          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
+            <Plus /> Add or import
+          </button>
         </div>
 
-        {vacancies.length === 0 ? (
-          <p className="muted-meta">
-            No vacancies imported yet. Add a manual vacancy above (or try the EN / ES samples) or
-            sync a Greenhouse/Lever board.
-          </p>
-        ) : (
+        {vacancies.length > 0 && (
           <div className="vacancy-split">
             <ul className="vacancy-list">
               {vacancies.map((item) => {
@@ -530,7 +531,7 @@ export function VacanciesPanel({
                           void onEvaluateVacancy(vacancy.id);
                         }}
                       >
-                        {evaluatingId === vacancy.id
+                        <ScanSearch /> {evaluatingId === vacancy.id
                           ? "Evaluating..."
                           : latestEvaluation
                             ? "Re-evaluate"
@@ -597,30 +598,33 @@ export function VacanciesPanel({
                           : "alert-warn"
                     }`}
                   >
-                    <strong>{formatStateLabel(selectedItem.application.state)}:</strong>{" "}
                     {selectedItem.application.discardReason ||
                       selectedItem.application.pendingReason ||
-                      "Evaluation recorded."}
+                      formatStateLabel(selectedItem.application.state)}
                   </div>
                 )}
 
                 {selectedItem.latestEvaluation ? (
                   <>
-                    <div className="eval-meta-grid">
+                    <div className="eval-meta-grid evaluation-stats">
                       <div className="eval-stat">
-                        <span className="muted-meta">Fit Score</span>
+                        <span className="muted-meta">Fit score</span>
                         <strong>{selectedItem.latestEvaluation.fitScore}%</strong>
                       </div>
                       <div className="eval-stat">
-                        <span className="muted-meta">Language Selection</span>
-                        <strong>{selectedItem.latestEvaluation.languageStatus}</strong>
+                        <span className="muted-meta">CV language</span>
+                        <strong>{selectedItem.latestEvaluation.languageStatus === "ok"
+                          ? "Matched"
+                          : selectedItem.latestEvaluation.languageStatus.replaceAll("_", " ")}</strong>
                       </div>
                       <div className="eval-stat">
                         <span className="muted-meta">Evaluator</span>
-                        <strong>{selectedItem.latestEvaluation.modelName}</strong>
+                        <strong>{selectedItem.latestEvaluation.modelName === "local-bilingual-heuristic-v1"
+                          ? "Local evaluator"
+                          : selectedItem.latestEvaluation.modelName}</strong>
                       </div>
                       <div className="eval-stat">
-                        <span className="muted-meta">Selected CV(s)</span>
+                        <span className="muted-meta">Selected CVs</span>
                         <div className="attached-cv-links">
                           {selectedItem.latestEvaluation.selectedCvs &&
                           selectedItem.latestEvaluation.selectedCvs.length > 0 ? (
@@ -645,71 +649,38 @@ export function VacanciesPanel({
                     <p className="eval-summary">{selectedItem.latestEvaluation.summary}</p>
 
                     {selectedItem.latestEvaluation.findings.length > 0 && (
-                      <div
-                        tabIndex={0}
-                        role="region"
-                        aria-labelledby={findingsCaptionId}
-                        className="table-wrapper"
-                      >
-                        <table className="findings-table">
-                          <caption id={findingsCaptionId} className="table-caption">
-                            Requirement Findings &amp; Go-Verified CV Evidence
-                          </caption>
-                          <thead>
-                            <tr>
-                              <th scope="col">Requirement</th>
-                              <th scope="col">Priority</th>
-                              <th scope="col">Verification</th>
-                              <th scope="col">CV Evidence &amp; Explanation</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {selectedItem.latestEvaluation.findings.map((f, idx) => (
-                              <tr key={`${f.requirement}-${idx}`}>
-                                <th scope="row">{f.requirement}</th>
-                                <td>
-                                  <span
-                                    className={`badge ${
-                                      f.kind === "mandatory" ? "badge-lang" : "badge-muted"
-                                    }`}
-                                  >
-                                    {f.kind === "mandatory" ? "Mandatory" : "Preference"}
+                      <section className="findings">
+                        <h4>Requirements &amp; CV evidence</h4>
+                        <ul>
+                          {selectedItem.latestEvaluation.findings.map((finding, index) => {
+                            const verified = finding.met && finding.evidenceVerified;
+                            const mandatory = finding.kind === "mandatory";
+                            return (
+                              <li key={index}>
+                                <div className="finding-header">
+                                  <strong>{finding.requirement}</strong>
+                                  <span className={`badge ${mandatory ? "badge-lang" : "badge-muted"}`}>
+                                    {mandatory ? "Mandatory" : "Preference"}
                                   </span>
-                                </td>
-                                <td>
-                                  <span
-                                    className={`badge ${
-                                      f.met && f.evidenceVerified
-                                        ? "badge-ok"
-                                        : f.kind === "mandatory"
-                                          ? "badge-warn"
-                                          : "badge-muted"
-                                    }`}
-                                  >
-                                    {f.met && f.evidenceVerified
-                                      ? "Verified in CV"
-                                      : "Missing / Unverified"}
+                                  <span className={`badge ${verified ? "badge-ok" : mandatory ? "badge-warn" : "badge-muted"}`}>
+                                    {verified ? "Verified in CV" : "Missing or unverified"}
                                   </span>
-                                </td>
-                                <td>
-                                  {f.evidenceExcerpt && (
-                                    <blockquote className="cv-quote">
-                                      &ldquo;{f.evidenceExcerpt}&rdquo;
-                                    </blockquote>
-                                  )}
-                                  <div className="muted-meta">{f.reason}</div>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                                </div>
+                                {finding.evidenceExcerpt && (
+                                  <blockquote className="cv-quote">&ldquo;{finding.evidenceExcerpt}&rdquo;</blockquote>
+                                )}
+                                <p className="muted-meta">{finding.reason}</p>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </section>
                     )}
 
                     {selectedItem.latestEvaluation.missingAnswers.length > 0 && (
                       <div className="missing-answers-box">
                         <h4 className="section-subheading">
-                          Missing Answers (Review Required)
+                          Answers needed in Applications
                         </h4>
                         <ul className="readiness-issues">
                           {selectedItem.latestEvaluation.missingAnswers.map((m) => (
